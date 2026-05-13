@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoMap — Esri Basemap</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+  <!-- Esri Leaflet -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/esri-leaflet/3.0.10/esri-leaflet.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0f14;
+      --panel:     #111820;
+      --border:    #1e2d3d;
+      --accent:    #00d4ff;
+      --accent2:   #ff6b35;
+      --text:      #e2eaf2;
+      --muted:     #5a7a96;
+      --radius:    10px;
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; overflow: hidden; }
+
+    /* ── HEADER ── */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+      height: 56px;
+      background: rgba(11,15,20,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 20px; gap: 16px;
+    }
+    .logo {
+      font-size: 18px; font-weight: 800; letter-spacing: -0.5px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .logo span { font-weight: 400; opacity: .6; }
+    .coord-display {
+      margin-left: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--muted);
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 4px 12px; border-radius: 20px; letter-spacing: 0.5px;
+      transition: color .2s;
+    }
+    .coord-display.active { color: var(--accent); }
+
+    /* ── MAP ── */
+    #map {
+      position: fixed; top: 56px; left: 0; right: 0; bottom: 0;
+      z-index: 1;
+    }
+
+    /* ── LAYER PANEL ── */
+    .layer-panel {
+      position: fixed; top: 72px; right: 16px; z-index: 900;
+      background: rgba(17,24,32,0.95);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 220px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+      animation: slideIn .35s cubic-bezier(.22,.68,0,1.2);
+    }
+    @keyframes slideIn {
+      from { opacity:0; transform: translateY(-12px) scale(.97); }
+      to   { opacity:1; transform: translateY(0) scale(1); }
+    }
+    .panel-title {
+      padding: 12px 14px 10px;
+      font-size: 10px; font-weight: 600; letter-spacing: 2px;
+      text-transform: uppercase; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .layer-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 10px 14px;
+      background: none; border: none; color: var(--text);
+      font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: background .15s, color .15s;
+      border-bottom: 1px solid var(--border);
+    }
+    .layer-btn:last-child { border-bottom: none; }
+    .layer-btn:hover { background: rgba(0,212,255,0.06); color: var(--accent); }
+    .layer-btn.active {
+      background: rgba(0,212,255,0.1);
+      color: var(--accent);
+    }
+    .layer-btn .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--border); flex-shrink: 0; transition: background .2s;
+    }
+    .layer-btn.active .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+    /* ── SCALE BAR override ── */
+    .leaflet-control-scale-line {
+      background: rgba(17,24,32,0.85) !important;
+      border-color: var(--border) !important;
+      color: var(--muted) !important;
+      font-family: 'JetBrains Mono', monospace !important;
+      font-size: 10px !important;
+    }
+
+    /* ── ZOOM override ── */
+    .leaflet-control-zoom {
+      border: 1px solid var(--border) !important;
+      border-radius: var(--radius) !important;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0,0,0,.4) !important;
+    }
+    .leaflet-control-zoom a {
+      background: rgba(17,24,32,0.92) !important;
+      color: var(--text) !important;
+      border-color: var(--border) !important;
+      font-size: 18px !important;
+      transition: background .15s, color .15s !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background: rgba(0,212,255,0.15) !important;
+      color: var(--accent) !important;
+    }
+
+    /* ── STATUS BAR ── */
+    .status-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 900;
+      height: 30px;
+      background: rgba(11,15,20,0.9);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 20px;
+      padding: 0 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; color: var(--muted);
+    }
+    .status-item { display: flex; align-items: center; gap: 6px; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+    .status-zoom { color: var(--accent); font-weight: 500; }
+
+    /* ── CROSSHAIR ── */
+    #map::after {
+      content: '';
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 20px; height: 20px;
+      border: 1.5px solid rgba(0,212,255,0.4);
+      border-radius: 50%;
+      pointer-events: none; z-index: 500;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">Geo<span>Map</span></div>
+    <div class="coord-display" id="coordDisplay">Курсорни харитага олиб боринг</div>
+  </header>
+
+  <div id="map"></div>
+
+  <div class="layer-panel">
+    <div class="panel-title">Подложка (Basemap)</div>
+    <button class="layer-btn active" data-layer="Topographic" onclick="switchLayer(this)">
+      <span class="dot"></span> Топографик
+    </button>
+    <button class="layer-btn" data-layer="Streets" onclick="switchLayer(this)">
+      <span class="dot"></span> Кўчалар
+    </button>
+    <button class="layer-btn" data-layer="Imagery" onclick="switchLayer(this)">
+      <span class="dot"></span> Аэрофото
+    </button>
+    <button class="layer-btn" data-layer="ImageryFirefly" onclick="switchLayer(this)">
+      <span class="dot"></span> Firefly
+    </button>
+    <button class="layer-btn" data-layer="ShadedRelief" onclick="switchLayer(this)">
+      <span class="dot"></span> Рельеф
+    </button>
+    <button class="layer-btn" data-layer="DarkGray" onclick="switchLayer(this)">
+      <span class="dot"></span> Тунги (Dark)
+    </button>
+    <button class="layer-btn" data-layer="Gray" onclick="switchLayer(this)">
+      <span class="dot"></span> Кулранг (Gray)
+    </button>
+    <button class="layer-btn" data-layer="NationalGeographic" onclick="switchLayer(this)">
+      <span class="dot"></span> Nat. Geographic
+    </button>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item">
+      <span class="status-dot"></span>
+      <span>Esri ArcGIS Online</span>
+    </div>
+    <div class="status-item">
+      Масштаб: <span class="status-zoom" id="zoomLevel">—</span>
+    </div>
+    <div class="status-item" id="activeLayerStatus">Топографик</div>
+  </div>
+
+  <script>
+    // ── MAP INIT ──
+    const map = L.map('map', {
+      center: [41.2995, 69.2401], // Toshkent
+      zoom: 10,
+      zoomControl: true,
+      attributionControl: true,
+    });
+
+    // Move zoom to bottom-left
+    map.zoomControl.setPosition('bottomleft');
+
+    // Scale control
+    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+
+    // ── ESRI BASEMAP LAYERS ──
+    const esriLayers = {
+      Topographic:        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 }),
+      Streets:            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 }),
+      Imagery:            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 }),
+      ImageryFirefly:     L.tileLayer('https://fly.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Firefly/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 }),
+      ShadedRelief:       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 13 }),
+      DarkGray:           L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 16 }),
+      Gray:               L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 16 }),
+      NationalGeographic: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri, National Geographic', maxZoom: 16 }),
+    };
+
+    let currentLayer = esriLayers.Topographic;
+    currentLayer.addTo(map);
+
+    // ── SWITCH LAYER ──
+    function switchLayer(btn) {
+      const layerKey = btn.dataset.layer;
+      if (!esriLayers[layerKey]) return;
+
+      map.removeLayer(currentLayer);
+      currentLayer = esriLayers[layerKey];
+      currentLayer.addTo(map);
+
+      document.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById('activeLayerStatus').textContent = btn.textContent.trim();
+    }
+
+    // ── COORDINATES on mousemove ──
+    const coordEl = document.getElementById('coordDisplay');
+    map.on('mousemove', e => {
+      const lat = e.latlng.lat.toFixed(5);
+      const lng = e.latlng.lng.toFixed(5);
+      coordEl.textContent = `${lat}° N   ${lng}° E`;
+      coordEl.classList.add('active');
+    });
+    map.on('mouseout', () => {
+      coordEl.textContent = 'Курсорни харитага олиб боринг';
+      coordEl.classList.remove('active');
+    });
+
+    // ── ZOOM LEVEL display ──
+    const zoomEl = document.getElementById('zoomLevel');
+    const updateZoom = () => zoomEl.textContent = map.getZoom();
+    map.on('zoomend', updateZoom);
+    updateZoom();
+  </script>
+</body>
+</html>
